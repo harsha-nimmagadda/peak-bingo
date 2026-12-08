@@ -20,9 +20,11 @@ export interface RoundLink {
   update(now: number): void;
   send(a: MatchAction): void;
   close(): void;
+  /** Big rooms: the player must stream an input log and tick-stamp its claims (see sim/replay.ts). */
+  readonly verify?: boolean;
 }
 
-abstract class BaseLink implements RoundLink {
+export abstract class BaseLink implements RoundLink {
   view: MatchView | null = null;
   viewAt = 0;
   protected cb: ((v: MatchView) => void) | null = null;

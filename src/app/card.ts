@@ -3,7 +3,7 @@ import { iconDataUrl } from '../render/icons';
 import { PLAYER_COLORS } from '../render/types';
 import { challengeOf, type Progress } from './bingo';
 import { h } from './dom';
-import { doneCells } from './stats';
+import { doneCells, teamOf } from './stats';
 
 export interface CardModel {
   view: MatchView;
@@ -48,14 +48,18 @@ export class CardView {
   update(m: CardModel): void {
     const { view, me } = m;
     const done = doneCells(view, me);
-    const lockout = view.settings.mode === 'lockout';
+    const mode = view.settings.mode;
+    const teams = mode === 'teams';
+    const lockout = mode === 'lockout' || teams;
+    // Lockout owners are seats; teams owners are team indices (= colour index).
+    const myOwner = teams ? teamOf(view, me) : me;
     for (let i = 0; i < CARD_CELLS; i++) {
       const c = this.cells[i];
       const id = view.card.cells[i] ?? 'free';
       const free = i === FREE_CELL;
       const def = free ? undefined : challengeOf(id);
       const owner = lockout && !free ? (view.owners[i] ?? null) : null;
-      const taken = owner !== null && owner !== me;
+      const taken = owner !== null && owner !== myOwner;
       let frac = 0;
       let value = 0;
       let target = def?.target ?? 1;
@@ -68,9 +72,9 @@ export class CardView {
       const sig = `${id}|${done[i] ? 1 : 0}|${owner}|${near ? 1 : 0}|${Math.round(frac * 50)}|${Math.floor(value)}`;
       if (sig === c.sig) continue;
       c.sig = sig;
-      c.root.className = `cell${free ? ' free' : ''}${done[i] && !free ? ' mine' : ''}${taken ? ' taken' : ''}${near ? ' near' : ''}${owner === me ? ' owned' : ''}`;
+      c.root.className = `cell${free ? ' free' : ''}${done[i] && !free ? ' mine' : ''}${taken ? ' taken' : ''}${near ? ' near' : ''}${owner !== null && owner === myOwner ? ' owned' : ''}${teams && owner !== null ? ' team' : ''}`;
       if (owner !== null) {
-        const col = PLAYER_COLORS[view.seats[owner]?.color ?? 0] ?? PLAYER_COLORS[0];
+        const col = PLAYER_COLORS[teams ? owner : (view.seats[owner]?.color ?? 0)] ?? PLAYER_COLORS[0];
         c.root.style.setProperty('--oc', col[0]);
         c.root.style.setProperty('--ol', col[2]);
       } else {

@@ -4,7 +4,8 @@ import { setSfxVolume, sfx } from '../audio/sfx';
 import { Backdrop } from './backdrop';
 import { dailyScreen, dailyOutcome } from './screens/daily';
 import { howToScreen } from './screens/howto';
-import { hostScreen, joinScreen, OnlineRoom } from './screens/online';
+import { bigRoomScreen } from './screens/big';
+import { hostScreen, joinScreen } from './screens/online';
 import { resultsScreen, type ResultButton } from './screens/results';
 import { settingsScreen } from './screens/settings';
 import { soloScreen } from './screens/solo';
@@ -26,7 +27,7 @@ export class App {
   readonly prefs: Prefs = loadPrefs();
   private readonly backdrop: Backdrop;
   private play: PlayScreen | null = null;
-  private online: OnlineRoom | null = null;
+  private online: { dispose(): void } | null = null;
   private cleanup: (() => void) | null = null;
 
   constructor(readonly root: HTMLElement) {
@@ -78,7 +79,7 @@ export class App {
     this.online = null;
   }
 
-  setOnline(room: OnlineRoom): void {
+  setOnline(room: { dispose(): void }): void {
     this.leaveOnline();
     this.online = room;
   }
@@ -97,6 +98,9 @@ export class App {
   }
   host(): void {
     this.go(hostScreen(this));
+  }
+  bigRoom(): void {
+    this.go(bigRoomScreen(this));
   }
   join(code?: string): void {
     this.go(joinScreen(this, code));

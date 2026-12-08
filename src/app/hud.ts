@@ -6,7 +6,8 @@ import { CardView } from './card';
 import { BIOME_NAMES, EMOTES } from './consts';
 import { h } from './dom';
 import { pixelText } from './pixel';
-import { cellsOf, fmtTime } from './stats';
+import { Leaderboard } from './leaderboard';
+import { cellsOf, fmtTime, isBig, linesOf } from './stats';
 
 export interface HudModel {
   view: MatchView;
@@ -44,6 +45,8 @@ export class Hud {
   private linesEl = h('span', { class: 'pill-v', text: '0/1' });
   private chipsEl = h('div', { class: 'chips' });
   private chips: Chip[] = [];
+  private readonly lb = new Leaderboard();
+  private dqTag = h('div', { class: 'dq-tag', text: 'DISQUALIFIED' });
   private feedEl = h('div', { class: 'feed', attrs: { 'aria-live': 'polite' } });
   private banner = h('div', { class: 'banner' });
   private countdown = h('div', { class: 'countdown' });
@@ -61,6 +64,8 @@ export class Hud {
 
   constructor(parent: HTMLElement, hd: HudHandlers, touch: boolean) {
     this.banner.hidden = true;
+    this.dqTag.hidden = true;
+    this.lb.el.hidden = true;
     const menuBtn = h('button', { class: 'hbtn', text: '☰', attrs: { type: 'button', 'aria-label': 'Menu (Esc)' }, on: { click: () => hd.onMenu() } });
     const emoteBtn = h('button', { class: 'hbtn', text: '☺', attrs: { type: 'button', 'aria-label': 'Emotes (E)' }, on: { click: () => this.toggleWheel() } });
     this.wheel = h('div', { class: 'wheel' }, ...EMOTES.map((e, i) => h('button', { class: 'emo', text: e, attrs: { type: 'button', 'aria-label': `Emote ${i + 1}` }, on: { click: () => (hd.onEmote(i), this.toggleWheel(false)) } })));
@@ -77,7 +82,7 @@ export class Hud {
     this.mini = h('button', { class: 'mini', attrs: { type: 'button', 'aria-label': 'Open bingo card (Tab)' }, on: { click: () => this.toggleCard() } }, this.card.el, h('span', { class: 'mini-hint', text: 'TAB' }));
     this.overlay = h('div', { class: 'card-overlay', on: { click: () => this.toggleCard(false) } }, h('div', { class: 'panel card-panel' }, this.bigCard.el, h('p', { class: 'dim center', text: 'Tap or press Tab to close' })));
     this.overlay.hidden = true;
-    this.el = h('div', { class: `hud${touch ? ' is-touch' : ''}` }, top, this.chipsEl, this.feedEl, this.mini, this.curseBadge, this.banner, this.countdown, this.overlay);
+    this.el = h('div', { class: `hud${touch ? ' is-touch' : ''}` }, top, this.chipsEl, this.lb.el, this.dqTag, this.feedEl, this.mini, this.curseBadge, this.banner, this.countdown, this.overlay);
     parent.append(this.el);
   }
 
@@ -106,8 +111,12 @@ export class Hud {
     const v = m.view;
     this.floorEl.textContent = `FLOOR ${m.floor} · ${BIOME_NAMES[m.biome] ?? ''}`;
     this.cellsEl.textContent = String(cellsOf(v, m.me));
-    this.linesEl.textContent = `${v.lines[m.me] ?? 0}/${v.settings.lines}`;
-    this.syncChips(v, m.me);
+    this.linesEl.textContent = `${linesOf(v, m.me)}/${v.settings.lines}`;
+    const big = isBig(v);
+    this.chipsEl.hidden = big;
+    this.lb.el.hidden = !big;
+    if (big) this.lb.update(v, m.me);
+    else this.syncChips(v, m.me);
     const model = { view: v, me: m.me, progress: m.progress, near: m.near };
     this.card.update(model);
     if (this.expanded) this.bigCard.update(model);
@@ -132,6 +141,10 @@ export class Hud {
       c.lines.textContent = v.lines[i] ? `★${v.lines[i]}` : '';
       c.root.title = `${s.name}: floor ${v.floors[i] ?? 0}`;
     });
+  }
+
+  setDq(on: boolean): void {
+    this.dqTag.hidden = !on;
   }
 
   emoteBubble(seat: number, emote: number): void {

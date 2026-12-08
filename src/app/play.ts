@@ -3,6 +3,7 @@ import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { Renderer } from '../render/renderer';
 import { PLAYER_COLORS, type FxRequest, type Ghost } from '../render/types';
+import { InputRecorder } from '../sim/replay';
 import { DT, NO_INPUT, type PickupKind, type SimEvent, type TickInfo } from '../sim/types';
 import { World } from '../sim/world';
 import { fitCanvas } from './backdrop';
@@ -13,7 +14,7 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { RoundLink } from './link';
 import type { Prefs } from './prefs';
-import { nearCells, winnerNames } from './stats';
+import { didWin, isBig, isDq, linesOf, nearCells, teamOf, winnerNames } from './stats';
 
 export interface PlayResult {
   view: MatchView;
@@ -74,10 +75,15 @@ export class PlayScreen {
   private onResize = () => fitCanvas(this.renderer, this.canvas);
 
   private touchUi = false;
+  /** Big rooms: every sim input is recorded and streamed to the host for replay verification. */
+  private readonly recorder: InputRecorder | null;
+  private lastLogAt = 0;
+  private dqShown = false;
 
   constructor(private readonly o: PlayOpts) {
     this.link = o.link;
     this.me = o.link.seat;
+    this.recorder = o.link.verify ? new InputRecorder() : null;
     this.view = o.link.view!;
     this.world = new World({ seed: this.view.settings.seed });
     this.tick = this.world.tick();
@@ -130,7 +136,7 @@ export class PlayScreen {
         this.onFeed(it);
       }
     }
-    if (v.lines[this.me] > 0 && this.lineAtMs === null && v.phase !== 'countdown') {
+    if (linesOf(v, this.me) > 0 && this.lineAtMs === null && v.phase !== 'countdown') {
       this.lineAtMs = Math.max(0, v.settings.minutes * 60000 - this.displayMs(performance.now()));
     }
     if (v.phase === 'play') {
@@ -143,6 +149,12 @@ export class PlayScreen {
         sfx.alert();
       }
     } else this.near = new Set();
+    if (!this.dqShown && isDq(v, this.me)) {
+      this.dqShown = true;
+      this.hud.showBanner('DISQUALIFIED - replay check failed', 8000, 'lose');
+      this.hud.setDq(true);
+      sfx.error();
+    }
   }
 
   private onFeed(it: FeedItem): void {
@@ -159,6 +171,7 @@ export class PlayScreen {
       case 'curse':
         if (it.target === me && it.curse) {
           this.world.applyCurse(it.curse);
+          this.recorder?.curse(it.curse);
           sfx.curseReceive();
           this.fx.push({ k: 'flash', color: 'rgba(160,70,255,0.35)' }, { k: 'shake', power: 2 });
           this.hud.showBanner(`CURSED: ${CURSE_NAMES[it.curse].toUpperCase()}!`, 2600, 'curse');
@@ -167,6 +180,8 @@ export class PlayScreen {
         break;
       case 'emote':
         if (it.emote !== undefined && it.seat !== null) {
+          // Big rooms: emotes are for teammates only (and yourself).
+          if (isBig(this.view) && it.seat !== me && (this.view.settings.mode !== 'teams' || teamOf(this.view, it.seat) !== teamOf(this.view, me))) break;
           this.hud.emoteBubble(it.seat, it.emote);
           if (it.seat !== me) sfx.emote();
           this.hud.pushFeed(`${this.view.seats[it.seat]?.name ?? '?'} ${EMOTES[it.emote] ?? ''}`, col, 'emote');
@@ -250,16 +265,17 @@ export class PlayScreen {
     if (this.acc >= DT) this.acc = 0;
 
     if (v.phase === 'play') this.reportAltitude(now);
+    if (this.recorder && now - this.lastLogAt >= 2000 && v.phase !== 'over') {
+      this.lastLogAt = now;
+      this.sendLog();
+    }
     const biome = this.world.floorInfo(this.tick.floor).biome;
     if (biome !== this.lastBiome) {
       this.lastBiome = biome;
       music.setBiome(biome);
     }
 
-    const ghosts: Ghost[] = [];
-    v.seats.forEach((s, i) => {
-      if (i !== this.me) ghosts.push({ seat: i, name: s.name, color: s.color, floor: v.floors[i] ?? 0 });
-    });
+    const ghosts = this.ghostsFor(v);
     const curseReady = this.world.hasCurseCharge && v.settings.curses && v.phase === 'play';
     this.input.setCurseReady(curseReady);
     this.renderer.draw({
@@ -274,6 +290,19 @@ export class PlayScreen {
       bottomInset: this.touchUi ? (130 * this.renderer.viewH) / Math.max(1, this.canvas.clientHeight) : 0,
     });
     this.hud.update({ view: v, me: this.me, msLeft: this.displayMs(now), floor: this.tick.floor, best: this.tick.best, biome, progress: this.progress, near: this.near, curseReady, curseText: null }, now);
+  }
+
+  /** Small rooms: everyone. Big rooms: the top 5 plus the 4 nearest by floor. */
+  private ghostsFor(v: MatchView): Ghost[] {
+    const mk = (i: number): Ghost => ({ seat: i, name: v.seats[i]!.name, color: v.seats[i]!.color, floor: v.floors[i] ?? 0 });
+    if (!isBig(v)) return v.seats.flatMap((_, i) => (i === this.me ? [] : [mk(i)]));
+    const others = v.seats.map((_, i) => i).filter((i) => i !== this.me);
+    const byFloor = others.slice().sort((a, b) => (v.floors[b] ?? 0) - (v.floors[a] ?? 0));
+    const pick = new Set(byFloor.slice(0, 5));
+    const mine = this.tick.floor;
+    const near = others.filter((i) => !pick.has(i)).sort((a, b) => Math.abs((v.floors[a] ?? 0) - mine) - Math.abs((v.floors[b] ?? 0) - mine));
+    for (const i of near.slice(0, 4)) pick.add(i);
+    return [...pick].map(mk);
   }
 
   private phaseFlow(v: MatchView, now: number): void {
@@ -298,7 +327,7 @@ export class PlayScreen {
       this.hud.setCountdown(null);
       if (!this.overAt) {
         this.overAt = now;
-        const won = v.winners.includes(this.me);
+        const won = didWin(v, this.me);
         this.cheering = won;
         if (won) this.world.setCheer(true);
         if (won) sfx.bingo();
@@ -316,6 +345,7 @@ export class PlayScreen {
 
   private stepOnce(playing: boolean): void {
     const inp = playing && !this.cheering && !this.menuOpen ? this.input.read() : NO_INPUT;
+    this.recorder?.record(inp);
     const events = this.world.step(inp);
     this.tick = this.world.tick();
     if (!playing) return;
@@ -325,10 +355,19 @@ export class PlayScreen {
     }
     this.progress.onTick(this.tick);
     for (const cell of this.progress.newlyCompleted()) {
-      const owner = this.view.settings.mode === 'lockout' ? this.view.owners[cell] : null;
-      if (owner !== null && owner !== undefined && owner !== this.me) continue;
-      this.link.send({ a: 'done', cell });
+      const mode = this.view.settings.mode;
+      const owner = mode === 'lockout' || mode === 'teams' ? this.view.owners[cell] : null;
+      if (owner !== null && owner !== undefined && (mode === 'teams' || owner !== this.me)) continue;
+      if (this.recorder) {
+        this.sendLog();
+        this.link.send({ a: 'done', cell, tick: this.recorder.tick });
+      } else this.link.send({ a: 'done', cell });
     }
+  }
+
+  private sendLog(): void {
+    const seg = this.recorder?.flush();
+    if (seg) this.link.send({ a: 'log', from: seg.from, data: seg.data, curses: seg.curses });
   }
 
   private reportAltitude(now: number): void {

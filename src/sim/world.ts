@@ -173,6 +173,15 @@ class Pickup implements PickupView {
   }
 }
 
+/** Deterministic sine (parabola + correction, max error ~0.001): only + - * / floor abs, identical on every JS engine. */
+function dsin(x: number): number {
+  const TWO_PI = 6.283185307179586;
+  x -= TWO_PI * Math.floor((x + Math.PI) / TWO_PI);
+  let y = 1.2732395447351628 * x - 0.4052847345693511 * x * Math.abs(x);
+  y = 0.225 * (y * Math.abs(y) - y) + y;
+  return y;
+}
+
 export class World implements WorldApi {
   readonly seed: number;
   tMs = 0;
@@ -783,7 +792,7 @@ export class World implements WorldApi {
   private updateGull(e: Enemy): void {
     e.age += DT;
     e.x += e.facing * e.sp.speed * DT;
-    e.y = e.sp.y + Math.sin(e.age * 2.8 + e.sp.phase) * 10;
+    e.y = e.sp.y + dsin(e.age * 2.8 + e.sp.phase) * 10;
     if (e.x < -14 || e.x > WORLD_W + 14) {
       e.active = false;
       e.timer = 1.5 + (e.sp.delay % 2);

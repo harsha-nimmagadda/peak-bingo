@@ -3,6 +3,7 @@ import { parseMatchView } from '../../bingo';
 import { BOT_LEVELS, MAX_NAME_LENGTH, MAX_CHAT_LENGTH, codeFromHash, describeNetError, hostGame, joinGame, normalizeCode, shareLink, NetError, type BotLevel, type ChatLine, type GuestSession, type HostSession, type Lobby, type LobbySlot, type MatchStart } from '../../net';
 import { PLAYER_COLORS } from '../../render/types';
 import type { App } from '../app';
+import { handleBigInvite } from './big';
 import { GAME_ID } from '../consts';
 import { button, confirmDialog, copyText, h, toast } from '../dom';
 import { GuestLink, HostLink, seatsFromLobby } from '../link';
@@ -69,6 +70,7 @@ export function joinScreen(app: App, preset?: string): HTMLElement {
 
 /** Invite link (#join=CODE): returns true if handled. */
 export function handleInvite(app: App): boolean {
+  if (handleBigInvite(app)) return true;
   const code = codeFromHash(location.hash);
   if (!code) return false;
   history.replaceState(null, '', location.pathname + location.search);

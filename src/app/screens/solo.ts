@@ -5,7 +5,7 @@ import { displayName, type LevelChoice } from '../prefs';
 import { randomSeed } from '../settings';
 import { backBar, colorPicker, seg, toggle } from '../widgets';
 
-const BOT_NAMES = ['Pika', 'Frost', 'Yeti', 'Glacia', 'Flint', 'Sherpa', 'Nimbus', 'Boulder'];
+const BOT_NAMES = ['Pika', 'Frost', 'Yeti', 'Glacia', 'Flint', 'Cairn', 'Nimbus', 'Boulder'];
 const LEVELS = ['easy', 'normal', 'hard'] as const;
 
 export function soloScreen(app: App): HTMLElement {

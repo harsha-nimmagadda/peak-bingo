@@ -171,7 +171,7 @@ export class Renderer implements RendererApi {
 
   private applySize(cssW: number, cssH: number, dpr: number): void {
     const rawH = Math.round((WORLD_W * cssH) / cssW);
-    this._viewH = clamp(rawH, 240, 600);
+    this._viewH = clamp(rawH, 240, 720);
     this.scale = Math.max(1, Math.floor((cssW * dpr) / WORLD_W));
 
     this.canvas.width = WORLD_W * this.scale;
@@ -200,24 +200,33 @@ export class Renderer implements RendererApi {
 
     ctx.setTransform(this.scale, 0, 0, this.scale, shakeX * this.scale, shakeY * this.scale);
     ctx.imageSmoothingEnabled = false;
+    // Never show below the base of the mountain, whatever the view height.
+    const inset = frame.bottomInset ?? 0;
+    const camY = Math.max(world.cameraY - inset / 2, this._viewH / 2 - 8 - inset);
 
-    const baseY = Math.round(this._viewH / 2 + world.cameraY);
+    const baseY = Math.round(this._viewH / 2 + camY);
     const toScreenY = (wy: number): number => baseY - Math.round(wy);
-    const yBottom = world.cameraY - this._viewH / 2 - TILE * 2;
-    const yTop = world.cameraY + this._viewH / 2 + TILE * 2;
-    const biomePos = clamp((world.cameraY - TILE) / (FLOOR_H * 20), 0, 4);
+    const yBottom = camY - this._viewH / 2 - TILE * 2;
+    const yTop = camY + this._viewH / 2 + TILE * 2;
+    const biomePos = clamp((camY - TILE) / (FLOOR_H * 20), 0, 4);
 
     // 1. Sky gradient + aurora + storm clouds
     this.drawSky(ctx, biomePos, time);
 
     // 2. Parallax mountain silhouettes (3 layers)
-    this.drawMountains(ctx, world.cameraY, biomePos);
+    this.drawMountains(ctx, camY, biomePos);
 
     // 3. Ambient falling snow
     this.drawAmbientSnow(ctx, biomePos, dt);
 
     // 4. Tile grid (visible rows only)
     this.drawTiles(ctx, world, yBottom, yTop, toScreenY, time);
+    // Bedrock below the base of the mountain (visible when the camera is shifted up for touch controls).
+    const groundSy = toScreenY(0);
+    if (groundSy < this._viewH) {
+      ctx.fillStyle = '#2a2433';
+      ctx.fillRect(0, groundSy, WORLD_W, this._viewH - groundSy);
+    }
 
     // 5. Camp flags & summit flag
     this.drawFlags(ctx, world, yBottom, yTop, toScreenY, time);

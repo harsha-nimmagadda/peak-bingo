@@ -108,7 +108,7 @@ span.tag { font-size: .7rem; padding: 1px 6px; background: var(--panel2); letter
 .card.static .cell { animation: none; }
 
 /* ---- play ---- */
-.play { position: absolute; inset: 0; background: #000; touch-action: none; }
+.play { position: absolute; inset: 0; background: #0b1430; touch-action: none; }
 .game-canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 .hud { position: absolute; inset: 0; pointer-events: none; font-weight: 800; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
 .hud button, .hud .wheel, .hud .card-overlay { pointer-events: auto; }

@@ -73,6 +73,8 @@ export class PlayScreen {
   private menuOpen = false;
   private onResize = () => fitCanvas(this.renderer, this.canvas);
 
+  private touchUi = false;
+
   constructor(private readonly o: PlayOpts) {
     this.link = o.link;
     this.me = o.link.seat;
@@ -82,6 +84,7 @@ export class PlayScreen {
     this.progress = createProgress(this.view.card);
     this.renderer = new Renderer(this.canvas);
     const touch = o.prefs.touch === 'on' || (o.prefs.touch === 'auto' && isTouchDevice());
+    this.touchUi = touch;
     o.root.replaceChildren(this.wrap);
     this.wrap.append(this.canvas);
     this.hud = new Hud(this.wrap, { onEmote: (n) => this.emote(n), onMenu: () => void this.menu(), onCurse: () => this.useCurse() }, touch);
@@ -267,6 +270,8 @@ export class PlayScreen {
       alpha: this.acc / DT,
       curses: this.world.player.curses,
       fx: this.fx.splice(0),
+      // Touch controls cover roughly the bottom 130 CSS px: keep the climber above them.
+      bottomInset: this.touchUi ? (130 * this.renderer.viewH) / Math.max(1, this.canvas.clientHeight) : 0,
     });
     this.hud.update({ view: v, me: this.me, msLeft: this.displayMs(now), floor: this.tick.floor, best: this.tick.best, biome, progress: this.progress, near: this.near, curseReady, curseText: null }, now);
   }

@@ -26,6 +26,8 @@ export interface FrameInfo {
   curses: { kind: CurseKind; msLeft: number }[];
   /** Screen shake / flash requests made since last frame. */
   fx: FxRequest[];
+  /** Logical px of screen at the bottom covered by UI (touch controls). The camera shifts so the player stays above it. */
+  bottomInset?: number;
 }
 
 export type FxRequest =

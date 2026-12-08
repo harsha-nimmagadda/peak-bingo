@@ -1,3 +1,4 @@
+import { WORLD_W } from '../sim/types';
 import { Renderer } from '../render/renderer';
 import { DT, NO_INPUT, type InputState } from '../sim/types';
 import { World } from '../sim/world';
@@ -5,9 +6,20 @@ import { World } from '../sim/world';
 export function fitCanvas(renderer: Renderer, canvas: HTMLCanvasElement): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  canvas.style.width = `${w}px`;
-  canvas.style.height = `${h}px`;
   renderer.resize(w, h, Math.min(window.devicePixelRatio || 1, 3));
+  // Keep the logical aspect (320 x viewH): fill the height and centre the column on wide screens,
+  // fill the width and centre vertically on very tall ones. Never stretch pixels.
+  const aspect = WORLD_W / renderer.viewH;
+  let cw = w;
+  let ch = w / aspect;
+  if (ch > h) {
+    ch = h;
+    cw = h * aspect;
+  }
+  canvas.style.width = `${Math.round(cw)}px`;
+  canvas.style.height = `${Math.round(ch)}px`;
+  canvas.style.left = `${Math.round((w - cw) / 2)}px`;
+  canvas.style.top = `${Math.round((h - ch) / 2)}px`;
 }
 
 /** Animated menu background: a live World climbed by a dumb autopilot, drawn by the real renderer. */

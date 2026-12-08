@@ -42,7 +42,8 @@ export const RUN = 95;
 const ACCEL = 1100;
 const DECEL = 1400;
 const AIR_CTRL = 0.7;
-const JUMP_V = 380; // apex = v^2 / (2 g) = 76 px
+const JUMP_V = 400; // apex = v^2 / (2 g) ~ 84 px
+const CORNER_SLIP = 6; // px of head overlap forgiven when jumping past a block edge
 const G_UP = 950;
 const G_DOWN = 1200;
 const MAX_FALL = 440;
@@ -523,6 +524,19 @@ export class World implements WorldApi {
         for (let c = cMin; c <= cMax; c++) if (solidIdx(this.idx(c, r))) { hit = r; break; }
       }
       this.leaveGround(ev);
+      if (hit >= 0 && cMax > cMin) {
+        // Corner correction: if only an edge of the head clips a block, slide past it instead of bonking.
+        const lSolid = solidIdx(this.idx(cMin, hit));
+        const rSolid = solidIdx(this.idx(cMax, hit));
+        if (lSolid !== rSolid) {
+          const overlap = lSolid ? (cMin + 1) * TILE - (p.x - HALF) : p.x + HALF - cMax * TILE;
+          if (overlap <= CORNER_SLIP) {
+            p.x += lSolid ? overlap + 1e-3 : -overlap - 1e-3;
+            p.y = ny;
+            return;
+          }
+        }
+      }
       if (hit >= 0) {
         p.y = hit * TILE - PH;
         p.vy = 0;

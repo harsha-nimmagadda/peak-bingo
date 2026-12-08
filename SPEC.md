@@ -91,3 +91,34 @@ editing it.
 
 Stack: Vite + TypeScript (strict), Canvas 2D, Web Audio (src/audio/synth.ts), PeerJS (src/net). No other runtime
 dependencies. `npm run typecheck`, `npm test`, `npm run dev`.
+
+## Big rooms (up to 100 players)
+
+Small rooms (2–6) keep the PeerJS star. **Big rooms** use a torrent-style mesh (`src/mesh`, ported from the
+P2PCast swarm). Discovery goes through WebTorrent trackers and Nostr relays, and each node keeps only a few
+neighbours. The host floods signed state outward. Players' signed actions route back toward the host by hop
+count. Chat floods the mesh with per-author rate limits. Bad peers are scored and banned, and an optional
+password seals all traffic and hides the room.
+
+- **Modes:** Race (everyone has their own card, first line wins) or **Teams** (2–6 colour teams play lockout
+  against each other, and any teammate's completion claims the cell for the team). Lockout between
+  individuals is only offered up to 8 players.
+- **Lobby:** a host creates a big room and gets an invite link `#big=<roomId>` (plus `&k=<password>` for
+  private rooms). Players join with a name, and teams auto-balance (the host can shuffle). People who join
+  mid-round spectate until the next round.
+- **Scaled HUD:** a top-10 leaderboard (individuals or teams) plus your own rank. Ghost markers show the
+  top 5 and your 4 nearest climbers. The feed merges repeats ("12 climbers completed *Smash 8 ice*").
+  Emotes only show for teammates.
+- **Curses** in big rooms hit a random rival within ±4 floors of you, and each player can receive at most
+  one curse every 6 s.
+- **Anti-cheat:** each player streams a compressed input log (about 2 bytes/s). Claims count immediately,
+  but the host replays the player's climb (deterministic sim, in a Web Worker) and revokes any claim the
+  replay doesn't reproduce. That player is disqualified.
+- **Limits:** if the host leaves, the room ends. Players behind strict NATs may need a TURN server
+  (Settings), as in P2PCast.
+
+| Module | Owner |
+|---|---|
+| `src/mesh/**` (contract `src/mesh/api.ts`) | mesh builder |
+| `src/sim/replay.ts`, determinism fixes in `src/sim/world.ts`, `src/bingo/**` teams, big-room rules and `bigview.ts` | game builder |
+| `src/app/**` big-room screens, links, HUD scaling, verifier worker | app builder |

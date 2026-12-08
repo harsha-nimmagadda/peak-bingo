@@ -539,7 +539,7 @@ export class BigRoom {
       } else this.startSpectate(view);
       return;
     }
-    if (this.link instanceof BigGuestLink) this.link.ingest(view);
+    if (this.link instanceof BigGuestLink) this.link.ingest(view, st.logAck?.[this.link.seat]);
     else if (this.mode === 'spectate') this.spectate?.update(view);
   }
 

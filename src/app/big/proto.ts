@@ -51,6 +51,8 @@ export interface BigRound {
   round: number;
   /** authorId per seat ('' for bots). Ships together with `wire.seats`. */
   ids?: string[];
+  /** Per seat: contiguous input-log ticks the host's verifier holds. Players re-send from here if it stalls. */
+  logAck?: number[];
   wire: BigViewWire;
 }
 
@@ -113,7 +115,9 @@ export function parseRound(x: unknown): BigRound | null {
     if (!Array.isArray(x.ids) || x.ids.length > MAX_SEATS) return null;
     ids = x.ids.map((s) => (typeof s === 'string' && s.length <= 80 ? s : ''));
   }
-  return { t: 'round', round: int(x.round, 0, 1e6, 0), ...(ids ? { ids } : {}), wire: w as unknown as BigViewWire };
+  let logAck: number[] | undefined;
+  if (Array.isArray(x.logAck) && x.logAck.length <= MAX_SEATS) logAck = x.logAck.map((n) => int(n, 0, 1e7, 0));
+  return { t: 'round', round: int(x.round, 0, 1e6, 0), ...(ids ? { ids } : {}), ...(logAck ? { logAck } : {}), wire: w as unknown as BigViewWire };
 }
 
 export function parseBigState(x: unknown): BigState | null {

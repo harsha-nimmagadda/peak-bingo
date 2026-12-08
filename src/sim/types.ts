@@ -195,3 +195,27 @@ export interface WorldApi extends WorldView {
   /** Celebrate (round over): freeze input, play 'cheer'. */
   setCheer(on: boolean): void;
 }
+
+/**
+ * REPLAY (src/sim/replay.ts) — anti-cheat for big rooms. The sim is deterministic, so the host can re-run a
+ * player's climb from their inputs and check their claims. Requirements on the sim: no Math.sin/cos/pow/exp
+ * or anything else whose result may differ between JS engines (use tables / polynomials); only + - * / and
+ * Math.floor/ceil/round/abs/min/max/sqrt (sqrt is IEEE-exact).
+ *
+ *   encodeInputs(inputs: InputState[]): string      // 5 bits per tick, run-length encoded, base64url. ~1-3 bytes/s typical.
+ *   decodeInputs(data: string): InputState[] | null // null on malformed input (untrusted)
+ *
+ *   class InputRecorder { record(input: InputState): void; curse(kind: CurseKind): void /* applied at the current tick *\/;
+ *     readonly tick: number; flush(): { from: number; data: string; curses: [number, CurseKind][] } | null }
+ *
+ *   class ReplayVerifier {
+ *     constructor(seed: number, cardCells: string[]);           // cardCells = Card.cells (uses bingo trackers)
+ *     addLog(from: number, data: string, curses: [number, CurseKind][]): boolean;  // false = gap/overlap/malformed
+ *     advance(maxSteps: number): void;                          // run queued ticks (budgeted; call from a loop/worker)
+ *     readonly tick: number;                                    // ticks replayed so far
+ *     completedAt(cell: number): number | null;                 // tick at which the replayed tracker hit target
+ *   }
+ * Curses are applied in the replay at exactly the logged tick, before that tick's step. The player applies a
+ * received curse by calling world.applyCurse AND recorder.curse at the same point in its loop.
+ * A claim for `cell` at tick T is valid iff completedAt(cell) !== null && completedAt(cell) <= T + 2.
+ */

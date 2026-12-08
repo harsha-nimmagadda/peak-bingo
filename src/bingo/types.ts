@@ -43,7 +43,15 @@ export interface Card {
   cells: string[];
 }
 
-export type BingoMode = 'lockout' | 'race';
+/**
+ * lockout: one shared card, first seat to complete a cell owns it.
+ * race: everyone fills their own copy.
+ * teams: lockout between TEAMS (2..6): any teammate's completion claims the cell for the team; lines are per team.
+ */
+export type BingoMode = 'lockout' | 'race' | 'teams';
+
+/** Small rooms (PeerJS star) allow up to 6 seats; big rooms (mesh) up to 100. Lockout is only offered for <= 8 seats. */
+export const MAX_SEATS = 100;
 
 export interface RoundSettings {
   mode: BingoMode;
@@ -54,6 +62,10 @@ export interface RoundSettings {
   curses: boolean;
   /** Lines needed to win (1 or 2). */
   lines: 1 | 2;
+  /** Team count for mode 'teams' (2..6). Ignored otherwise. */
+  teams?: number;
+  /** Big rooms: claims are provisional until the host replays the player's input log (src/sim/replay.ts). */
+  verify?: boolean;
 }
 
 export const DEFAULT_SETTINGS: RoundSettings = { mode: 'lockout', seed: 1, minutes: 5, curses: true, lines: 1 };
@@ -65,14 +77,18 @@ export interface SeatInfo {
   /** Palette index 0..5 (parka colour). */
   color: number;
   botLevel?: 'easy' | 'normal' | 'hard';
+  /** Team index (mode 'teams'); the parka colour is then the team colour. */
+  team?: number;
 }
 
 /** Seat -> host messages (the "actions"). */
 export type MatchAction =
-  | { a: 'done'; cell: number } // I completed this cell's challenge (my local tracker hit target)
+  | { a: 'done'; cell: number; tick?: number } // I completed this cell's challenge (my local tracker hit target at sim tick `tick`)
   | { a: 'alt'; floor: number; best: number } // altitude report (send at most 4x/s, only when changed)
   | { a: 'curse'; kind: CurseKind } // I used a curse charge; host picks the target (the current leader, not me)
-  | { a: 'emote'; e: number }; // 0..7
+  | { a: 'emote'; e: number } // 0..7
+  /** Input log segment for replay verification (big rooms): ticks [from, from + n) — see src/sim/replay.ts. */
+  | { a: 'log'; from: number; data: string; curses: [number, CurseKind][] };
 
 export interface FeedItem {
   id: number;
@@ -96,7 +112,7 @@ export interface MatchView {
   phase: 'countdown' | 'play' | 'over';
   /** ms left in the current phase. */
   msLeft: number;
-  /** Lockout: owner seat per cell (null = unclaimed). FREE_CELL is null and counts for everyone. */
+  /** Lockout: owner seat per cell; teams: owner TEAM per cell (null = unclaimed). FREE_CELL is null and counts for everyone. */
   owners: (number | null)[];
   /** Race: per seat, which cells that seat has completed (bitmask of 25 bits). Lockout: same, derived from owners. */
   done: number[];
@@ -108,8 +124,29 @@ export interface MatchView {
   winners: number[];
   /** Why the round ended: 'bingo', 'majority' (lockout: >= 13 cells), 'time', 'blackout'. */
   endReason?: 'bingo' | 'majority' | 'time' | 'blackout';
-  /** Last ~30 feed items (newest last). */
+  /** Last ~30 feed items (newest last). In big rooms similar items are merged ("12 climbers completed X"). */
   feed: FeedItem[];
+  /** Teams mode: per team, cell bitmask owned and line count. */
+  teamDone?: number[];
+  teamLines?: number[];
+  /** Winning team (teams mode, phase 'over'). */
+  winTeam?: number;
+  /** Seats disqualified by replay verification (their claims were revoked). */
+  dq?: number[];
+}
+
+/**
+ * Compact view for big rooms (> 8 seats), sent instead of MatchView through the mesh. `seats` ships only on
+ * changes (seatsRev); per-seat numbers are packed arrays. src/bingo/bigview.ts provides pack/unpack:
+ *   packView(v: MatchView, seatsRev: number, includeSeats: boolean): BigViewWire
+ *   unpackView(w: BigViewWire, prevSeats: SeatInfo[] | null): MatchView | null   (null if seats are needed but missing)
+ */
+export interface BigViewWire {
+  v: 1;
+  seatsRev: number;
+  seats?: SeatInfo[];
+  /** Everything in MatchView except seats, with per-seat arrays kept as is (numbers compress fine). */
+  rest: Omit<MatchView, 'seats'>;
 }
 
 /**
@@ -127,6 +164,18 @@ export interface MatchView {
  *    adds a FeedItem with kind 'curse', target, curse. Rate limit: one curse per seat per 8 s.
  *  - 'emote': rate limit 1 per seat per 1.5 s.
  *  - Validate everything (untrusted input from the network).
+ * Big rooms / teams (additions):
+ *  - Up to MAX_SEATS seats. Mode 'teams': cells are owned by teams; win = first team to settings.lines lines,
+ *    or team majority (>= 13 cells); timeout: most team lines, then cells, then summed best floors.
+ *  - Curse targeting when seats > 6: a random non-teammate human within ±4 floors of the sender (else the closest
+ *    one by floor); each seat can receive at most one curse per 6 s (others are dropped).
+ *  - Feed merging when seats > 8: identical claim/completion texts within 3 s merge into one item with a count.
+ *  - Verification (settings.verify): 'done' claims are applied immediately (order matters for lockout/teams),
+ *    then confirmed by a ReplayVerifier (src/sim/replay.ts) fed by that seat's 'log' actions. A claim not
+ *    confirmed within 20 s of its tick being covered, or contradicted by the replay, is revoked and the seat
+ *    is disqualified (dq), its owned cells released. The host owns one verifier per human seat; it may run
+ *    them in a worker — MatchHost exposes hooks instead of running the sim itself:
+ *      onVerifyNeeded?: (seat, kind: 'log' | 'claim', payload) => void   and   verdict(seat, cell, ok: boolean, nowMs)
  */
 export interface MatchHostApi {
   act(seat: number, action: MatchAction, nowMs: number): void;

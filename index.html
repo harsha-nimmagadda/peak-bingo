@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" style="background:#0a1226">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1226" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Peak Bingo: climb Mt. Bingo, smash ice and race to fill a 5x5 bingo card of challenges. Solo, daily, or online with friends." />
+    <meta name="apple-mobile-web-app-title" content="Peak Bingo" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Peak Bingo</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0a1226; }
+      #boot { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: linear-gradient(#0a1226, #1b2f5e); color: #7fe8ff; font: 900 clamp(28px, 9vw, 56px)/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; transition: opacity .4s; }
+      #boot.done { opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-label="Loading Peak Bingo">PEAK BINGO</div>
+    <div id="ui"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

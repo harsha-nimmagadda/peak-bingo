@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Peak Bingo",
+  "short_name": "Peak Bingo",
+  "description": "Climb Mt. Bingo and race to complete a 5x5 bingo card of challenges. Solo, daily, or online with friends.",
+  "categories": ["games"],
+  "display": "standalone",
+  "orientation": "any",
+  "start_url": "./",
+  "scope": "./",
+  "lang": "en",
+  "background_color": "#0a1226",
+  "theme_color": "#0a1226",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

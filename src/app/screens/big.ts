@@ -43,6 +43,11 @@ const teamColor = (t: number): string => (PLAYER_COLORS[t] ?? PLAYER_COLORS[0])[
 
 export function bigRoomScreen(app: App, preset?: Invite): HTMLElement {
   const p = app.prefs;
+  // First-time visitors arriving by invite get a generated name so they join in one tap (editable later in Settings).
+  if (preset && !p.name.trim()) {
+    p.name = `Climber${100 + Math.floor(Math.random() * 900)}`;
+    app.save();
+  }
   let includePw = false;
   const status = h('p', { class: 'hint center' });
   const pwNew = h('input', { class: 'text', attrs: { type: 'text', maxlength: '40', placeholder: 'Optional password (private room)', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Room password' } });
@@ -95,7 +100,7 @@ export function bigRoomScreen(app: App, preset?: Invite): HTMLElement {
     h('div', { class: 'panel form' }, h('h2', { text: 'Join' }), link, pwJoin, join),
     status,
   );
-  if (preset && p.name.trim()) queueMicrotask(() => join.click());
+  if (preset) queueMicrotask(() => join.click());
   return el;
 }
 

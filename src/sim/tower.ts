@@ -1,4 +1,5 @@
 import { makeRng, type Rng } from '../core/rng';
+import { crossHold } from './jumpsim';
 import {
   CAMP_EVERY,
   COLS,
@@ -98,6 +99,48 @@ export function openingCols(row: ArrayLike<number>): number[] {
   return out;
 }
 
+
+/** Can the player jump over the gap [g0, g1] (columns) in floor f's row, in both directions? */
+export function gapCrossable(grid: Uint8Array, f: number, g0: number, g1: number): boolean {
+  const cell = (c: number, r: number): CellKind => {
+    if (c < 0 || c >= COLS) return 'wall';
+    if (r < 0 || r >= ROWS) return 'empty';
+    return KINDS[grid[r * COLS + c]!]!;
+  };
+  const y = (f * FLOOR_SPACING + 1) * TILE;
+  return (
+    crossHold(cell, g0 * TILE + 2, y, 1, 95, (g1 + 1) * TILE) >= 0 &&
+    crossHold(cell, (g1 + 1) * TILE - 2, y, -1, -95, g0 * TILE) >= 0
+  );
+}
+
+/**
+ * Make every gap in floor f's row crossable by a jump, given the (final) row above it, which limits the jump height
+ * (a rock ceiling leaves only ~28 px of rise). Too-wide gaps are narrowed from the end that has the least ground
+ * below it. Returns how many cells were filled.
+ */
+export function repairGaps(grid: Uint8Array, f: number): number {
+  const base = f * FLOOR_SPACING * COLS;
+  const below = f > 0 ? (f - 1) * FLOOR_SPACING * COLS : -1;
+  let fixes = 0;
+  let c = 1;
+  while (c < COLS - 1) {
+    if (grid[base + c] !== K.empty) { c++; continue; }
+    let g0 = c;
+    while (c < COLS - 1 && grid[base + c] === K.empty) c++;
+    let g1 = c - 1;
+    if (g0 === 1 || g1 === COLS - 2) continue; // a hole against the wall: nothing to cross
+    while (g1 - g0 >= 1 && !gapCrossable(grid, f, g0, g1)) {
+      const sl = below >= 0 && grid[below + g0] !== K.empty ? 1 : 0;
+      const sr = below >= 0 && grid[below + g1] !== K.empty ? 1 : 0;
+      if (sl <= sr) grid[base + g0++] = K.rock;
+      else grid[base + g1--] = K.rock;
+      fixes++;
+    }
+  }
+  return fixes;
+}
+
 function floorRng(seed: number, n: number): Rng {
   let h = (seed >>> 0) ^ Math.imul(n + 1, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
@@ -125,7 +168,7 @@ const KIND_W: number[][] = [
   [25, 20, 30, 28],
   [20, 20, 35, 28],
 ];
-const CLOUD_P = [0.05, 0.12, 0.2, 0.25, 0.3];
+const CLOUD_P = [0.1, 0.18, 0.22, 0.26, 0.3];
 const ICE_ONLY_P = [0.25, 0.22, 0.18, 0.12, 0.1];
 const MAX_GAP = [4, 4, 3, 3, 3];
 const ENEMY_EXP = [0.5, 0.7, 0.9, 1.1, 1.3];
@@ -232,6 +275,7 @@ export function generateTower(seed: number): Tower {
   let iid = 0;
   let cid = 0;
   let pid = 0;
+  const cloudFloors = new Set<number>();
   for (let c = 1; c < COLS - 1; c++) grid[c] = K.rock;
   tower.floors.push(floorInfo(0));
   let prev: Uint8Array = grid.slice(0, COLS);
@@ -243,10 +287,8 @@ export function generateTower(seed: number): Tower {
     const b = info.biome;
     let row: Uint8Array;
     let cloud: RowGen['cloud'];
-    if (n === TOTAL_FLOORS) {
-      row = newRow();
-      for (let c = 1; c < COLS - 1; c++) row[c] = K.rock;
-    } else if (info.camp) {
+    if (n === TOTAL_FLOORS || info.camp) {
+      // camps and the summit ledge: solid rock with one 3-wide hole against a wall (so every floor can be climbed)
       row = newRow();
       for (let c = 1; c < COLS - 1; c++) row[c] = K.rock;
       const left = [1, 2, 3];
@@ -261,6 +303,7 @@ export function generateTower(seed: number): Tower {
       cloud = gen.cloud;
     }
     grid.set(row, n * FLOOR_SPACING * COLS);
+    if (cloud) cloudFloors.add(n);
     const top = floorTop(n);
 
     if (cloud) {
@@ -303,7 +346,7 @@ export function generateTower(seed: number): Tower {
     } else {
       if (rng.next() < 0.5) place('berry');
       if (rng.next() < 0.12) place('pepper');
-      if (rng.next() < 0.05) place('gem');
+      if (rng.next() < 0.08) place('gem');
       if (rng.next() < 0.04) place('curse');
     }
 
@@ -350,6 +393,10 @@ export function generateTower(seed: number): Tower {
       }
     }
     prev = row;
+  }
+  // Make every gap jumpable. Top-down, so each row is checked against its final ceiling (a low ceiling cuts the jump).
+  for (let f = TOTAL_FLOORS - 1; f >= 1; f--) {
+    if (!tower.floors[f]!.camp && !cloudFloors.has(f)) repairGaps(grid, f);
   }
   return tower;
 }

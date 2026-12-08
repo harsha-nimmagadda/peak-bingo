@@ -411,7 +411,9 @@ export class World implements WorldApi {
       else if (this.groundKind === 'conveyorR') carry = CONVEYOR_V * DT;
       else if (this.groundKind === 'cloud' && this.rideCloud) carry = this.rideCloud.dx;
     }
-    this.moveX(p.vx * DT + carry, dir, ev);
+    this.moveX(p.vx * DT, dir, ev);
+    // belts and clouds carry us without cancelling our own speed (so you can still walk off a belt that pushes you into a wall)
+    if (carry !== 0) this.moveX(carry, 0, ev, true);
     this.moveY(ev);
     p.grounded = this.grounded;
 
@@ -469,7 +471,7 @@ export class World implements WorldApi {
     this.rideCloud = null;
   }
 
-  private moveX(dx: number, dir: number, _ev: SimEvent[]): void {
+  private moveX(dx: number, dir: number, _ev: SimEvent[], carried = false): void {
     const p = this.player;
     if (dx === 0) return;
     const rMin = Math.floor(p.y / TILE);
@@ -496,7 +498,7 @@ export class World implements WorldApi {
       }
     }
     p.x = nx;
-    if (hit >= 0) {
+    if (hit >= 0 && !carried) {
       if (hit === K.wall && dir === sgn(dx) && Math.abs(p.vx) >= RUN * 0.9 && this.wallCd <= 0) {
         this.wallCd = 500;
         this.pendingWallBonk = true;

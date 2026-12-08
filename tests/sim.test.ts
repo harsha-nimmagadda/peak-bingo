@@ -33,10 +33,10 @@ describe('sim', () => {
         const row = t.grid.slice(n * 4 * COLS, n * 4 * COLS + COLS);
         expect(openingCols(row).length, `seed ${seed} floor ${n}`).toBeGreaterThanOrEqual(2);
       }
-      // floor 0 and summit solid
-      for (const f of [0, TOTAL_FLOORS]) {
-        for (let c = 1; c < COLS - 1; c++) expect(t.grid[f * 4 * COLS + c]).not.toBe(0);
-      }
+      // floor 0 is solid; the summit ledge is solid rock with a 3-wide way up, like a camp (it must be reachable)
+      for (let c = 1; c < COLS - 1; c++) expect(t.grid[c]).not.toBe(0);
+      const top = t.grid.slice(TOTAL_FLOORS * 4 * COLS, TOTAL_FLOORS * 4 * COLS + COLS);
+      expect(openingCols(top).length, `seed ${seed} summit`).toBe(3);
     }
   });
 

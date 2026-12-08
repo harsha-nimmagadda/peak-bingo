@@ -142,6 +142,11 @@ function add(
   SPECS.push({ def, make, minFloor });
 }
 
+// Balance notes (src/tests/balance.test.ts): a strong player (autopilot skill 1) reaches ~floor 52 in 5 minutes and a
+// moderate one (skill 0.6) ~floor 30, with ~1 smash per floor, ~1 hurt per 5-7 floors and ~100 jumps in 5 minutes.
+// Easy cells should fall to a moderate player in the first 1-2 minutes, medium ones need some intent, hard ones are
+// only for strong players who go after them. `minFloor` is the lowest floor at which a simulated rival may complete it.
+
 // ---- climb -----------------------------------------------------------------------------------
 add('floor-10', 'Reach floor 10', 'Climb to floor 10.', 'arrow-up', 'climb', 1, 10, 10, () => reachFloor(10), ['camp-1', 'floor-15']);
 add('camp-1', 'Reach the first camp', 'Reach the camp flag on floor 10.', 'flag', 'climb', 1, 1, 10, () => reachCamps(1), ['floor-15']);
@@ -149,60 +154,60 @@ add('floor-15', 'Reach floor 15', 'Climb to floor 15.', 'arrow-up', 'climb', 1, 
 add('floor-20', 'Reach floor 20', 'Climb to floor 20.', 'arrow-up', 'climb', 2, 20, 20, () => reachFloor(20), ['camp-2', 'floor-25']);
 add('camp-2', 'Reach the second camp', 'Reach the camp flag on floor 20.', 'flag', 'climb', 2, 2, 20, () => reachCamps(2), ['floor-25']);
 add('floor-25', 'Reach floor 25', 'Climb to floor 25.', 'arrow-up', 'climb', 2, 25, 25, () => reachFloor(25), ['floor-35']);
-add('floor-35', 'Reach floor 35', 'Climb to floor 35. Strong climbers only.', 'arrow-up', 'climb', 3, 35, 35, () => reachFloor(35), ['floor-50']);
-add('floor-50', 'Reach floor 50', 'Climb to floor 50: halfway up the mountain.', 'star', 'climb', 3, 50, 50, () => reachFloor(50), ['summit']);
-add('summit', 'Reach the summit!', 'Climb all 100 floors.', 'flag', 'climb', 3, 100, 100, () => reachFloor(100));
+add('floor-35', 'Reach floor 35', 'Climb to floor 35. Strong climbers only.', 'arrow-up', 'climb', 3, 35, 35, () => reachFloor(35), ['floor-45']);
+add('floor-45', 'Reach floor 45', 'Climb to floor 45: almost halfway up the mountain.', 'star', 'climb', 3, 45, 45, () => reachFloor(45));
 
 // ---- smash -----------------------------------------------------------------------------------
-add('smash-8', 'Smash 8 ice blocks', 'Bump ice or slush from below 8 times.', 'ice', 'smash', 1, 8, 5, () => smashCount(8, false), ['smash-20', 'smash-35']);
-add('smash-20', 'Smash 20 ice blocks', 'Bump ice or slush from below 20 times.', 'ice', 'smash', 2, 20, 12, () => smashCount(20, false), ['smash-35']);
-add('smash-35', 'Smash 35 ice blocks', 'Bump ice or slush from below 35 times.', 'ice', 'smash', 3, 35, 25, () => smashCount(35, false));
-add('chain-3', 'Smash chain of 3', 'Smash 3 blocks, each within 1.5 s of the last, without getting hurt.', 'ice', 'smash', 2, 3, 8, () => chain(3), ['chain-5']);
-add('chain-5', 'Smash chain of 5', 'Smash 5 blocks, each within 1.5 s of the last, without getting hurt.', 'snow', 'smash', 3, 5, 20, () => chain(5));
+add('smash-8', 'Smash 8 ice blocks', 'Bump ice or slush from below 8 times.', 'ice', 'smash', 1, 8, 5, () => smashCount(8, false), ['smash-20', 'smash-30']);
+add('smash-20', 'Smash 20 ice blocks', 'Bump ice or slush from below 20 times.', 'ice', 'smash', 2, 20, 12, () => smashCount(20, false), ['smash-30']);
+add('smash-30', 'Smash 30 ice blocks', 'Bump ice or slush from below 30 times.', 'ice', 'smash', 3, 30, 20, () => smashCount(30, false));
+add('chain-3', 'Smash chain of 3', 'Smash 3 blocks, each within 1.5 s of the last, without getting hurt. Bumping on the line between two blocks breaks both.', 'ice', 'smash', 2, 3, 8, () => chain(3), ['chain-4']);
+add('chain-4', 'Smash chain of 4', 'Smash 4 blocks, each within 1.5 s of the last, without getting hurt.', 'snow', 'smash', 3, 4, 15, () => chain(4));
 add('slush-5', 'Smash 5 slush', 'Break 5 slush blocks from below.', 'snow', 'smash', 2, 5, 10, () => smashCount(5, true));
 
 // ---- combat ----------------------------------------------------------------------------------
 add('bonk-mite-1', 'Bonk a Frostmite', 'Knock out a Frostmite with your axe.', 'axe', 'combat', 1, 1, 4, () => countEvents(1, (e) => e.k === 'enemyBonk' && e.enemy === 'mite'), ['bonk-mite-3']);
 add('bonk-mite-3', 'Bonk 3 Frostmites', 'Knock out 3 Frostmites with your axe.', 'axe', 'combat', 2, 3, 12, () => countEvents(3, (e) => e.k === 'enemyBonk' && e.enemy === 'mite'));
-add('bonk-roller-1', 'Bonk a Snowroller', 'Knock out a Snowroller with your axe.', 'axe', 'combat', 2, 1, 15, () => countEvents(1, (e) => e.k === 'enemyBonk' && e.enemy === 'roller'));
-add('bonk-gull-1', 'Bonk a Gale gull', 'Swat a flying Gale gull with your axe.', 'bird', 'combat', 3, 1, 25, () => countEvents(1, (e) => e.k === 'enemyBonk' && e.enemy === 'gull'));
-add('bonk-any-6', 'Bonk 6 enemies', 'Knock out any 6 enemies with your axe.', 'axe', 'combat', 3, 6, 20, () => countEvents(6, (e) => e.k === 'enemyBonk'), ['bonk-mite-3']);
-add('jumpover-1', 'Hop over an enemy', 'Jump clean over any enemy.', 'boot', 'combat', 1, 1, 4, () => countEvents(1, (e) => e.k === 'enemyJumpOver'), ['jumpover-3']);
-add('jumpover-3', 'Jump over 3 enemies', 'Jump clean over 3 enemies.', 'boot', 'combat', 2, 3, 12, () => countEvents(3, (e) => e.k === 'enemyJumpOver'));
-add('jumpover-gull', 'Leap over a Gale gull', 'Jump clean over a Gale gull.', 'bird', 'combat', 2, 1, 20, () => countEvents(1, (e) => e.k === 'enemyJumpOver' && e.enemy === 'gull'));
-add('icicle-2', 'Shatter 2 icicles (axe)', 'Break 2 icicles with your axe before they land.', 'axe', 'combat', 2, 2, 8, () => countEvents(2, (e) => e.k === 'icicleBreak' && e.how === 'swing'), ['icicle-4']);
-add('icicle-4', 'Shatter 4 icicles (axe)', 'Break 4 icicles with your axe before they land.', 'axe', 'combat', 3, 4, 20, () => countEvents(4, (e) => e.k === 'icicleBreak' && e.how === 'swing'));
+add('bonk-roller-1', 'Bonk a Snowroller', 'Knock out a Snowroller with your axe.', 'axe', 'combat', 2, 1, 8, () => countEvents(1, (e) => e.k === 'enemyBonk' && e.enemy === 'roller'));
+add('bonk-gull-1', 'Bonk a Gale gull', 'Swat a flying Gale gull with your axe (jump and swing: they fly above your head).', 'bird', 'combat', 3, 1, 15, () => countEvents(1, (e) => e.k === 'enemyBonk' && e.enemy === 'gull'));
+add('bonk-any-6', 'Bonk 6 enemies', 'Knock out any 6 enemies with your axe.', 'axe', 'combat', 3, 6, 15, () => countEvents(6, (e) => e.k === 'enemyBonk'), ['bonk-mite-3']);
+add('jumpover-1', 'Hop over an enemy', 'Jump clean over any enemy.', 'boot', 'combat', 1, 1, 6, () => countEvents(1, (e) => e.k === 'enemyJumpOver'), ['jumpover-3']);
+add('jumpover-3', 'Jump over 3 enemies', 'Jump clean over 3 enemies.', 'boot', 'combat', 2, 3, 14, () => countEvents(3, (e) => e.k === 'enemyJumpOver'));
+add('jumpover-gull', 'Leap over a Gale gull', 'Jump clean over a Gale gull.', 'bird', 'combat', 2, 1, 18, () => countEvents(1, (e) => e.k === 'enemyJumpOver' && e.enemy === 'gull'));
+add('icicle-2', 'Shatter 2 icicles (axe)', 'Break 2 icicles with your axe before they land.', 'axe', 'combat', 2, 2, 8, () => countEvents(2, (e) => e.k === 'icicleBreak' && e.how === 'swing'), ['icicle-3']);
+add('icicle-3', 'Shatter 3 icicles (axe)', 'Break 3 icicles with your axe before they land.', 'axe', 'combat', 3, 3, 15, () => countEvents(3, (e) => e.k === 'icicleBreak' && e.how === 'swing'));
 
 // ---- move ------------------------------------------------------------------------------------
-add('jumps-30', 'Jump 30 times', 'Jump 30 times.', 'boot', 'move', 1, 30, 5, () => countEvents(30, (e) => e.k === 'jump'), ['jumps-60']);
-add('jumps-60', 'Jump 60 times', 'Jump 60 times.', 'boot', 'move', 2, 60, 12, () => countEvents(60, (e) => e.k === 'jump'));
+add('jumps-30', 'Jump 30 times', 'Jump 30 times.', 'boot', 'move', 1, 30, 5, () => countEvents(30, (e) => e.k === 'jump'), ['jumps-50']);
+add('jumps-50', 'Jump 50 times', 'Jump 50 times.', 'boot', 'move', 2, 50, 12, () => countEvents(50, (e) => e.k === 'jump'));
 add('wall-3', 'Bonk a wall 3 times', 'Run into the side wall at full speed 3 times.', 'skull', 'move', 1, 3, 3, () => countEvents(3, (e) => e.k === 'wallBonk'), ['wall-6']);
-add('wall-6', 'Bonk a wall 6 times', 'Run into the side wall at full speed 6 times.', 'skull', 'move', 2, 6, 10, () => countEvents(6, (e) => e.k === 'wallBonk'));
-add('airtime', 'Stay airborne 1.2 s', 'Land after being in the air for at least 1.2 seconds.', 'arrow-down', 'move', 2, 1, 8, () => countEvents(1, (e) => e.k === 'land' && e.airMs >= 1200));
-add('still-5', 'Stand still 5 s (fl 15+)', 'Stand perfectly still for 5 seconds on floor 15 or higher.', 'clock', 'move', 2, 5, 15, () => stillOnHigh(5, 15));
-add('drop-3', 'Fall 3+ floors at once', 'Land 3 or more floors below where you fell from.', 'arrow-down', 'move', 1, 1, 6, () => countEvents(1, (e) => e.k === 'drop' && e.floors >= 3), ['drop-5']);
-add('drop-5', 'Fall 5+ floors at once', 'Land 5 or more floors below where you fell from.', 'arrow-down', 'move', 3, 1, 20, () => countEvents(1, (e) => e.k === 'drop' && e.floors >= 5));
-add('cloud-4', 'Ride clouds for 4 s', 'Stand on moving clouds for 4 seconds in total.', 'cloud', 'move', 2, 4, 12, () => rideSeconds(4, 'cloudRide'), ['cloud-10']);
-add('cloud-10', 'Ride clouds for 10 s', 'Stand on moving clouds for 10 seconds in total.', 'cloud', 'move', 3, 10, 25, () => rideSeconds(10, 'cloudRide'));
+add('wall-6', 'Bonk a wall 6 times', 'Run into the side wall at full speed 6 times.', 'skull', 'move', 2, 6, 8, () => countEvents(6, (e) => e.k === 'wallBonk'));
+add('airtime', 'Stay airborne 1 s', 'Land after being in the air for at least 1 second (jump off a ledge, fall 2 floors).', 'arrow-down', 'move', 2, 1, 8, () => countEvents(1, (e) => e.k === 'land' && e.airMs >= 1000));
+add('still-5', 'Stand still 5 s (fl 12+)', 'Stand perfectly still for 5 seconds on floor 12 or higher.', 'clock', 'move', 2, 5, 12, () => stillOnHigh(5, 12));
+add('drop-2', 'Fall 2+ floors at once', 'Land 2 or more floors below where you fell from.', 'arrow-down', 'move', 2, 1, 6, () => countEvents(1, (e) => e.k === 'drop' && e.floors >= 2), ['drop-3']);
+add('drop-3', 'Fall 3+ floors at once', 'Land 3 or more floors below where you fell from (look for gaps lined up over each other).', 'arrow-down', 'move', 3, 1, 20, () => countEvents(1, (e) => e.k === 'drop' && e.floors >= 3));
+add('cloud-4', 'Ride clouds for 4 s', 'Stand on moving clouds for 4 seconds in total.', 'cloud', 'move', 2, 4, 15, () => rideSeconds(4, 'cloudRide'), ['cloud-8']);
+add('cloud-8', 'Ride clouds for 8 s', 'Stand on moving clouds for 8 seconds in total.', 'cloud', 'move', 3, 8, 22, () => rideSeconds(8, 'cloudRide'));
 add('conveyor-3', 'Ride conveyors for 3 s', 'Stand on conveyor belts for 3 seconds in total.', 'arrow-up', 'move', 1, 3, 6, () => rideSeconds(3, 'conveyorRide'), ['conveyor-8', 'conveyor-15']);
-add('conveyor-8', 'Ride conveyors for 8 s', 'Stand on conveyor belts for 8 seconds in total.', 'arrow-up', 'move', 2, 8, 14, () => rideSeconds(8, 'conveyorRide'), ['conveyor-15']);
-add('conveyor-15', 'Ride conveyors for 15 s', 'Stand on conveyor belts for 15 seconds in total.', 'arrow-up', 'move', 3, 15, 28, () => rideSeconds(15, 'conveyorRide'));
+add('conveyor-8', 'Ride conveyors for 8 s', 'Stand on conveyor belts for 8 seconds in total.', 'arrow-up', 'move', 2, 8, 12, () => rideSeconds(8, 'conveyorRide'), ['conveyor-15']);
+add('conveyor-15', 'Ride conveyors for 15 s', 'Stand on conveyor belts for 15 seconds in total.', 'arrow-up', 'move', 3, 15, 24, () => rideSeconds(15, 'conveyorRide'));
 
 // ---- risk ------------------------------------------------------------------------------------
-add('streak-10', 'Climb 10 floors unhurt', 'Gain 10 new best floors without getting hurt.', 'heart', 'risk', 2, 10, 10, () => unhurtStreak(10), ['streak-20', 'hurt-3']);
-add('streak-20', 'Climb 20 floors unhurt', 'Gain 20 new best floors without getting hurt.', 'heart', 'risk', 3, 20, 20, () => unhurtStreak(20), ['hurt-3']);
-add('hurt-3', 'Get hurt 3 times', 'A silly one: get hit 3 times.', 'skull', 'risk', 1, 3, 6, () => countEvents(3, (e) => e.k === 'hurt'));
-add('hurt-icicle', 'Get hit by an icicle', 'A silly one: let an icicle land on you.', 'ice', 'risk', 2, 1, 8, () => countEvents(1, (e) => e.k === 'hurt' && e.by === 'icicle'));
-add('hurt-gull', 'Get hit by a Gale gull', 'A silly one: let a gull knock you about.', 'bird', 'risk', 2, 1, 20, () => countEvents(1, (e) => e.k === 'hurt' && e.by === 'gull'));
+add('streak-12', 'Climb 12 floors unhurt', 'Gain 12 new best floors without getting hurt.', 'heart', 'risk', 2, 12, 12, () => unhurtStreak(12), ['streak-20', 'hurt-2']);
+add('streak-20', 'Climb 20 floors unhurt', 'Gain 20 new best floors without getting hurt.', 'heart', 'risk', 3, 20, 20, () => unhurtStreak(20), ['hurt-2']);
+add('hurt-2', 'Get hurt twice', 'A silly one: get hit 2 times.', 'skull', 'risk', 1, 2, 5, () => countEvents(2, (e) => e.k === 'hurt'));
+add('hurt-icicle', 'Get hit by an icicle', 'A silly one: let an icicle land on you.', 'ice', 'risk', 2, 1, 6, () => countEvents(1, (e) => e.k === 'hurt' && e.by === 'icicle'));
+add('hurt-roller', 'Get hit by a Snowroller', 'A silly one: let a Snowroller flatten you.', 'snow', 'risk', 2, 1, 8, () => countEvents(1, (e) => e.k === 'hurt' && e.by === 'roller'));
+add('hurt-gull', 'Get hit by a Gale gull', 'A silly one: let a gull knock you about.', 'bird', 'risk', 2, 1, 15, () => countEvents(1, (e) => e.k === 'hurt' && e.by === 'gull'));
 
 // ---- collect ---------------------------------------------------------------------------------
 add('berry-3', 'Eat 3 berries', 'Pick up 3 berries.', 'berry', 'collect', 1, 3, 4, () => countEvents(3, (e) => e.k === 'pickup' && e.kind === 'berry'), ['berry-6']);
 add('berry-6', 'Eat 6 berries', 'Pick up 6 berries.', 'berry', 'collect', 2, 6, 10, () => countEvents(6, (e) => e.k === 'pickup' && e.kind === 'berry'));
 add('pepper', 'Eat a fire pepper', 'Find and eat a pepper.', 'pepper', 'collect', 2, 1, 10, () => countEvents(1, (e) => e.k === 'pickup' && e.kind === 'pepper'));
-add('gem', 'Grab a gem', 'Find and grab a gem.', 'gem', 'collect', 2, 1, 12, () => countEvents(1, (e) => e.k === 'pickup' && e.kind === 'gem'));
+add('gem', 'Grab a gem', 'Find and grab a gem.', 'gem', 'collect', 2, 1, 14, () => countEvents(1, (e) => e.k === 'pickup' && e.kind === 'gem'));
 add('curse-scroll', 'Grab a curse scroll', 'Pick up a sealed curse scroll (camps have one).', 'skull', 'collect', 1, 1, 10, () => countEvents(1, (e) => e.k === 'pickup' && e.kind === 'curse'));
-add('score-1500', 'Score 1500 points', 'Reach a score of 1500.', 'star', 'collect', 2, 1500, 20, () => scoreAtLeast(1500), ['score-3000']);
-add('score-3000', 'Score 3000 points', 'Reach a score of 3000.', 'star', 'collect', 3, 3000, 35, () => scoreAtLeast(3000));
+add('score-1200', 'Score 1200 points', 'Reach a score of 1200.', 'star', 'collect', 2, 1200, 20, () => scoreAtLeast(1200), ['score-2500']);
+add('score-2500', 'Score 2500 points', 'Reach a score of 2500.', 'star', 'collect', 3, 2500, 38, () => scoreAtLeast(2500));
 
 export const CATALOG: readonly ChallengeDef[] = SPECS.map((s) => s.def);
 

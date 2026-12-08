@@ -31,7 +31,9 @@ export const CURSE_NAMES: Record<CurseKind, string> = {
 export const EMOTE_NAMES = ['Wave', 'Cheer', 'Laugh', 'Sweat', 'Oops', 'GG', 'Wow', 'Brr'];
 
 type Level = 'easy' | 'normal' | 'hard';
-const CLIMB_RATE: Record<Level, number> = { easy: 5, normal: 8, hard: 11 }; // floors / min
+// floors / min. Measured with the sim autopilot (tests/balance.test.ts): a strong player (skill 1) climbs ~10.5 floors/min
+// over 5 minutes (floor ~52), a moderate one (skill 0.6) ~6 floors/min (floor ~30). Normal bot = moderate human.
+const CLIMB_RATE: Record<Level, number> = { easy: 3.5, normal: 6.5, hard: 10 };
 const DONE_INTERVAL_MS: Record<Level, number> = { easy: 40000, normal: 25000, hard: 16000 };
 // How willing a bot is to go for a cell of each difficulty.
 const DIFF_WEIGHT: Record<Level, [number, number, number]> = {

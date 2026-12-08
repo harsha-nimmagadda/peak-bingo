@@ -57,6 +57,7 @@ describe('catalog', () => {
     ev({ k: 'hurt', by: 'icicle' });
     ev({ k: 'hurt', by: 'gull' });
     ev({ k: 'hurt', by: 'mite' });
+    ev({ k: 'hurt', by: 'roller' });
     let time = 0;
     for (let f = 1; f <= 100; f++) {
       ev({ k: 'floor', floor: f, best: f });
@@ -89,7 +90,7 @@ describe('catalog', () => {
   });
 
   it('streak resets on hurt and still-timer resets on movement', () => {
-    const streak = makeTracker(getChallenge('streak-10')!);
+    const streak = makeTracker(getChallenge('streak-12')!);
     for (let f = 1; f <= 6; f++) streak.onEvent({ k: 'newBest', floor: f });
     streak.onEvent({ k: 'hurt', by: 'mite' });
     for (let f = 7; f <= 12; f++) streak.onEvent({ k: 'newBest', floor: f });

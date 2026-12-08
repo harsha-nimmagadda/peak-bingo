@@ -1,5 +1,6 @@
 import { WORLD_W } from '../sim/types';
 import { Renderer } from '../render/renderer';
+import { Autopilot } from '../sim/autopilot';
 import { DT, NO_INPUT, type InputState } from '../sim/types';
 import { World } from '../sim/world';
 
@@ -22,7 +23,7 @@ export function fitCanvas(renderer: Renderer, canvas: HTMLCanvasElement): void {
   canvas.style.top = `${Math.round((h - ch) / 2)}px`;
 }
 
-/** Animated menu background: a live World climbed by a dumb autopilot, drawn by the real renderer. */
+/** Animated menu background: a live World climbed by the sim's Autopilot (no reading pauses), drawn by the real renderer. */
 export class Backdrop {
   readonly canvas = document.createElement('canvas');
   private renderer: Renderer;
@@ -30,9 +31,8 @@ export class Backdrop {
   private raf = 0;
   private last = 0;
   private acc = 0;
-  private n = 0;
   private seed = 7;
-  private dir: -1 | 1 = 1;
+  private pilotAI = new Autopilot(1, 0);
   private onResize = () => fitCanvas(this.renderer, this.canvas);
 
   constructor(parent: HTMLElement) {
@@ -71,15 +71,13 @@ export class Backdrop {
   }
 
   private pilot(): InputState {
-    this.n++;
-    if (this.n % 150 === 0) this.dir = this.dir === 1 ? -1 : 1;
-    if (this.world.tick().t > 90000) {
+    if (this.world.tick().t > 120000) {
       this.seed += 1;
       this.world = new World({ seed: this.seed });
+      this.pilotAI = new Autopilot(1, 0);
       return NO_INPUT;
     }
-    const cyc = this.n % 45;
-    return { left: this.dir < 0, right: this.dir > 0, jump: cyc < 28, swing: this.n % 70 === 0, down: false };
+    return this.pilotAI.next(this.world);
   }
 
   dispose(): void {

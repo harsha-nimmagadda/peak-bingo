@@ -1,3 +1,4 @@
+import { startTicker } from './ticker';
 import type { FeedItem, MatchView } from '../bingo/types';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
@@ -55,6 +56,10 @@ export class PlayScreen {
   private last = 0;
   private acc = 0;
   private disposed = false;
+  /** Keeps the link (host logic) running while the tab is hidden and rAF is paused. */
+  private readonly stopTicker = startTicker(() => {
+    if (!this.disposed && document.hidden) this.link.update(performance.now());
+  });
   private view: MatchView;
   private tick: TickInfo;
   private near = new Set<number>();
@@ -441,6 +446,7 @@ export class PlayScreen {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    this.stopTicker();
     window.removeEventListener('resize', this.onResize);
     this.input.dispose();
     this.hud.dispose();
